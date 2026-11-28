@@ -1,167 +1,177 @@
-function buildScreenUI(screen, isOn, viewMode, mediaItems, currentPage, focusIndex) {
-    if (!isOn) {
-        screen.setAttribute('visible', 'false');
-        screen.innerHTML = '';
-        return;
+// Ecrã da sala de cinema
+(function () {
+    const GRID_COORDS = [
+        { x: -1.5, y: 0.7 },
+        { x: 1.5, y: 0.7 },
+        { x: -1.5, y: -0.5 },
+        { x: 1.5, y: -0.5 },
+        { x: -1.5, y: -1.5 },
+        { x: 1.5, y: -1.5 }
+    ];
+
+    function createEl(tag, attrs, parent) {
+        const el = document.createElement(tag);
+        Object.keys(attrs).forEach(function (k) {
+            el.setAttribute(k, attrs[k]);
+        });
+        if (parent) parent.appendChild(el);
+        return el;
     }
 
-    screen.setAttribute('visible', 'true');
-    screen.innerHTML = '';
+    function stopAllScreenVideos() {
+        document.querySelectorAll('video[id^="dyn-vid-"]').forEach(function (video) {
+            try {
+                video.pause();
+                video.currentTime = 0;
+            } catch (e) {}
+        });
+    }
 
-    let bg = document.createElement('a-plane');
-    bg.setAttribute('width', '6.5');
-    bg.setAttribute('height', '3.8');
-    bg.setAttribute('material', 'color: #add8e6; shader: flat');
-    screenEl.appendChild(bg);
+    function renderPageButton(screen, coord, label, isFocused) {
+        const btn = createEl('a-plane', {
+            width: '2.0',
+            height: '0.4',
+            position: `${coord.x} ${coord.y} 0.045`,
+            color: isFocused ? '#95b3f9' : '#ffffff',
+            shader: 'flat'
+        }, screen);
 
-    if (viewMode === 'gallery') {
-        let totalPages = Math.ceil(mediaItems.length / 4);
-        
-        let title = document.createElement('a-text');
-        title.setAttribute('value', `Galeria`);
-        title.setAttribute('position', '0 1.6 0.05');
-        title.setAttribute('align', 'center');
-        title.setAttribute('scale', '1.3 1.3 1.3');
-        title.setAttribute('font', 'exo2bold');
-        title.setAttribute('color', '#000000');
-        screen.appendChild(title);
+        createEl('a-text', {
+            value: label,
+            align: 'center',
+            position: '0 0 0.01',
+            scale: '0.4 0.4 0.4',
+            color: '#000000',
+            font: 'exo2bold'
+        }, btn);
+    }
 
-        const coords = [
-            {x: -1.5, y: 0.7},
-            {x: 1.5, y: 0.7},
-            {x: -1.5, y: -0.5},
-            {x: 1.5, y: -0.5},
-            {x: -1.5, y: -1.5},
-            {x: 1.5, y: -1.5}
-        ];
+    function renderGallery(screen, mediaItems, currentPage, focusIndex) {
+        const totalPages = Math.ceil(mediaItems.length / 4);
 
-        let border = document.createElement('a-plane');
-        border.setAttribute('width', focusIndex >= 4 ? '2.2' : '2.1'); 
-        border.setAttribute('height', focusIndex >= 4 ? '0.5' : '1.0');
-        border.setAttribute('position', `${coords[focusIndex].x} ${coords[focusIndex].y} 0.04`);
-        border.setAttribute('color', '#fd61c9');
-        border.setAttribute('shader', 'flat');
-        screen.appendChild(border);
+        createEl('a-text', {
+            value: 'Galeria',
+            position: '0 1.6 0.05',
+            align: 'center',
+            scale: '1.3 1.3 1.3',
+            font: 'exo2bold',
+            color: '#000000'
+        }, screen);
 
-        let startIndex = currentPage * 4;
+        const focusCoord = GRID_COORDS[focusIndex];
+        createEl('a-plane', {
+            width: focusIndex >= 4 ? '2.2' : '2.1',
+            height: focusIndex >= 4 ? '0.5' : '1.0',
+            position: `${focusCoord.x} ${focusCoord.y} 0.04`,
+            color: '#fd61c9',
+            shader: 'flat'
+        }, screen);
+
+        const startIndex = currentPage * 4;
         for (let i = 0; i < 4; i++) {
-            let globalIndex = startIndex + i;
-            if (globalIndex < mediaItems.length) {
-                let item = mediaItems[globalIndex];
-                let x = coords[i].x;
-                let y = coords[i].y;
+            const item = mediaItems[startIndex + i];
+            if (!item) continue;
 
-                let itemGroup = document.createElement('a-entity');
-                screen.appendChild(itemGroup);
+            const coord = GRID_COORDS[i];
+            const group = createEl('a-entity', {}, screen);
 
-                if (item.type === 'image') {
-                    let thumbImg = document.createElement('a-image');
-                    thumbImg.setAttribute('src', item.src);
-                    thumbImg.setAttribute('width', '2.0');
-                    thumbImg.setAttribute('height', '0.9');
-                    thumbImg.setAttribute('position', `${x} ${y} 0.05`);
-                    thumbImg.setAttribute('material', 'shader: flat');
-                    itemGroup.appendChild(thumbImg);
+            createEl('a-image', {
+                src: item.type === 'image' ? item.src : item.poster,
+                width: '2.0',
+                height: '0.9',
+                position: `${coord.x} ${coord.y} 0.05`,
+                material: 'shader: flat'
+            }, group);
 
-                } else if (item.type === 'video') {
-                    let vidBox = document.createElement('a-image');
-                    vidBox.setAttribute('src', item.poster);
-                    vidBox.setAttribute('width', '2.0');
-                    vidBox.setAttribute('height', '0.9');
-                    vidBox.setAttribute('position', `${x} ${y} 0.05`);
-                    vidBox.setAttribute('color', '#ffffff');
-                    vidBox.setAttribute('material', 'shader: flat');
-                    itemGroup.appendChild(vidBox);
-
-                    let vidIcon = document.createElement('a-image');
-                    vidIcon.setAttribute('src', 'Images/play.png');
-                    vidIcon.setAttribute('position', `${x} ${y} 0.08`);
-                    vidIcon.setAttribute('width', '0.3');
-                    vidIcon.setAttribute('height', '0.3');
-                    vidIcon.setAttribute('material', 'shader: flat; transparent: true');
-                    itemGroup.appendChild(vidIcon);
-                }
-
-                let nameText = document.createElement('a-text');
-                nameText.setAttribute('value', item.name);
-                nameText.setAttribute('align', 'center');
-                nameText.setAttribute('position', `${x} ${y - 0.55} 0.05`);
-                nameText.setAttribute('scale', '0.4 0.4 0.4');
-                nameText.setAttribute('color', '#000000');
-                nameText.setAttribute('font', 'exo2bold');
-                itemGroup.appendChild(nameText);
+            if (item.type === 'video') {
+                createEl('a-image', {
+                    src: 'Images/play.png',
+                    position: `${coord.x} ${coord.y} 0.08`,
+                    width: '0.3',
+                    height: '0.3',
+                    material: 'shader: flat; transparent: true'
+                }, group);
             }
+
+            createEl('a-text', {
+                value: item.name,
+                align: 'center',
+                position: `${coord.x} ${coord.y - 0.55} 0.05`,
+                scale: '0.4 0.4 0.4',
+                color: '#000000',
+                font: 'exo2bold'
+            }, group);
         }
 
         if (currentPage > 0) {
-            let btnPrev = document.createElement('a-plane');
-            btnPrev.setAttribute('width', '2.0');
-            btnPrev.setAttribute('height', '0.4');
-            btnPrev.setAttribute('position', `${coords[4].x} ${coords[4].y} 0.045`);
-            btnPrev.setAttribute('color', focusIndex === 4 ? '#95b3f9' : '#ffffff');
-            btnPrev.setAttribute('shader', 'flat');
-            
-            let textPrev = document.createElement('a-text');
-            textPrev.setAttribute('value', '<< Anterior');
-            textPrev.setAttribute('align', 'center');
-            textPrev.setAttribute('position', '0 0 0.01');
-            textPrev.setAttribute('scale', '0.4 0.4 0.4');
-            textPrev.setAttribute('color', '#000000');
-            textPrev.setAttribute('font', 'exo2bold');
-            btnPrev.appendChild(textPrev);
-            screen.appendChild(btnPrev);
+            renderPageButton(screen, GRID_COORDS[4], '<< Anterior', focusIndex === 4);
         }
-
         if (currentPage < totalPages - 1) {
-            let btnNext = document.createElement('a-plane');
-            btnNext.setAttribute('width', '2.0');
-            btnNext.setAttribute('height', '0.4');
-            btnNext.setAttribute('position', `${coords[5].x} ${coords[5].y} 0.045`);
-            btnNext.setAttribute('color', focusIndex === 5 ? '#95b3f9' : '#ffffff');
-            btnNext.setAttribute('shader', 'flat');
-
-            let textNext = document.createElement('a-text');
-            textNext.setAttribute('value', 'Proximo >>');
-            textNext.setAttribute('align', 'center');
-            textNext.setAttribute('position', '0 0 0.01');
-            textNext.setAttribute('scale', '0.4 0.4 0.4');
-            textNext.setAttribute('color', '#000000');
-            textNext.setAttribute('font', 'exo2bold');
-            btnNext.appendChild(textNext);
-            screen.appendChild(btnNext);
-        }
-
-    } else if (viewMode === 'fullscreen') {
-        let globalIndex = (currentPage * 4) + focusIndex;
-        let currentItem = mediaItems[globalIndex];
-        
-        if (currentItem.type === 'image') {
-            let img = document.createElement('a-image');
-            img.setAttribute('src', currentItem.src);
-            img.setAttribute('width', '5.5');
-            img.setAttribute('height', '2.8');
-            img.setAttribute('position', '0 0.2 0.05');
-            screen.appendChild(img);
-        } else if (currentItem.type === 'video') {
-            let videoAssetId = 'dyn-vid-' + globalIndex;
-            let assetsEl = document.querySelector('a-assets');
-            
-            if (!document.getElementById(videoAssetId)) {
-                let videoEl = document.createElement('video');
-                videoEl.setAttribute('id', videoAssetId);
-                videoEl.setAttribute('src', currentItem.src);
-                videoEl.setAttribute('autoplay', 'true');
-                videoEl.setAttribute('loop', 'true');
-                videoEl.setAttribute('crossorigin', 'anonymous');
-                assetsEl.appendChild(videoEl);
-            }
-
-            let vidScreen = document.createElement('a-video');
-            vidScreen.setAttribute('src', '#' + videoAssetId);
-            vidScreen.setAttribute('width', '5.5');
-            vidScreen.setAttribute('height', '2.8');
-            vidScreen.setAttribute('position', '0 0.2 0.05');
-            screen.appendChild(vidScreen);
+            renderPageButton(screen, GRID_COORDS[5], 'Proximo >>', focusIndex === 5);
         }
     }
-}
+
+    function renderFullscreen(screen, mediaItems, currentPage, focusIndex) {
+        const globalIndex = currentPage * 4 + focusIndex;
+        const item = mediaItems[globalIndex];
+        if (!item) return;
+
+        if (item.type === 'image') {
+            createEl('a-image', {
+                src: item.src,
+                width: '5.5',
+                height: '2.8',
+                position: '0 0.2 0.05'
+            }, screen);
+            return;
+        }
+
+        const videoId = `dyn-vid-${globalIndex}`;
+        const assetsEl = document.querySelector('a-assets');
+        let videoEl = document.getElementById(videoId);
+
+        if (!videoEl) {
+            videoEl = createEl('video', {
+                id: videoId,
+                src: item.src,
+                loop: 'true',
+                playsinline: 'true',
+                crossorigin: 'anonymous'
+            }, assetsEl);
+        }
+        videoEl.currentTime = 0;
+        videoEl.play().catch(function () {});
+
+        createEl('a-video', {
+            src: `#${videoId}`,
+            width: '5.5',
+            height: '2.8',
+            position: '0 0.2 0.05'
+        }, screen);
+    }
+
+    window.buildScreenUI = function (screen, isOn, viewMode, mediaItems, currentPage, focusIndex) {
+        stopAllScreenVideos();
+
+        if (!isOn) {
+            screen.setAttribute('visible', 'false');
+            screen.innerHTML = '';
+            return;
+        }
+
+        screen.setAttribute('visible', 'true');
+        screen.innerHTML = '';
+
+        createEl('a-plane', {
+            width: '6.5',
+            height: '3.8',
+            material: 'color: #add8e6; shader: flat'
+        }, screen);
+
+        if (viewMode === 'gallery') {
+            renderGallery(screen, mediaItems, currentPage, focusIndex);
+        } else if (viewMode === 'fullscreen') {
+            renderFullscreen(screen, mediaItems, currentPage, focusIndex);
+        }
+    };
+})();
