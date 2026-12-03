@@ -1,3 +1,5 @@
+/* Algumas ideias e mecânicas foram implementadas com recurso ao gemini, de modo a automatizar e acelerar o processo de desenvolvimento. 
+O agente não gerou, no entanto, as ideias, estrutura e escolhas de design que definem este projeto nem nenhum dos assets ou elementos artísticos presentes. */
 // Adiciona a grelha de luzes no teto da sala de cinema
 document.addEventListener('DOMContentLoaded', function () {
     const container = document.getElementById('light-grid');
