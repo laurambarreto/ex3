@@ -12,7 +12,7 @@ AFRAME.registerComponent('cinema-seats', {
         const seatScale = 0.01;
 
         const rowLengthZ = (rows - 1) * spacing + 1.15;
-        const rowCenterZ = this.data.startZ + ((rows - 1) * spacing) / 2 - 0.44;
+        const rowCenterZ = this.data.startZ + ((rows - 1) * spacing) / 2 - 0.44 + spacing;
         const cushionHeight = 0.68;
 
         for (let i = 0; i < xs.length; i++) {
@@ -22,7 +22,7 @@ AFRAME.registerComponent('cinema-seats', {
             const seatRow = document.createElement('a-box');
             seatRow.setAttribute('position', `${xs[i] + 0.12} ${y + cushionHeight - 0.03} ${rowCenterZ}`);
             seatRow.setAttribute('width', '0.98');
-            seatRow.setAttribute('height', '0.50');
+            seatRow.setAttribute('height', '0.25');
             seatRow.setAttribute('depth', rowLengthZ.toFixed(2));
             seatRow.setAttribute('material', 'shader: flat; color: #c775de; opacity: 0.22; transparent: true');
             seatRow.setAttribute('class', 'teleportable');
