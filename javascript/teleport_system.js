@@ -127,22 +127,6 @@
                 value: '', align: 'center', position: '0 0.78 0', scale: '0.65 0.65 0.65', visible: 'false'
             }, this.reticle);
 
-            this.vrHud = makeEl('a-entity', {
-                id: 'vr-inheadset-hud', position: '0 -0.33 -0.95', visible: 'false'
-            }, this.data.camera);
-            this.vrHudBorder = makeEl('a-plane', {
-                width: '0.96', height: '0.105', position: '0 0 -0.002',
-                material: 'shader: flat; color: #87c4fd; opacity: 0.85; transparent: true'
-            }, this.vrHud);
-            makeEl('a-plane', {
-                width: '0.945', height: '0.092',
-                material: 'shader: flat; color: #0b1220; opacity: 0.88; transparent: true'
-            }, this.vrHud);
-            this.vrHudText = makeEl('a-text', {
-                value: 'Aponta o raio para um cubo e carrega no Trigger para te teletransportares',
-                align: 'center', position: '0 0 0.004', width: '1.1', color: '#e2e8f0'
-            }, this.vrHud);
-
             this.fadeEl = makeEl('div', { id: 'teleport-fade-overlay' }, document.body);
         },
 
@@ -150,11 +134,7 @@
             const self = this;
             const scene = this.el.sceneEl;
 
-            scene.addEventListener('enter-vr', function () {
-                if (self.vrHud) self.vrHud.setAttribute('visible', 'true');
-            });
             scene.addEventListener('exit-vr', function () {
-                if (self.vrHud) self.vrHud.setAttribute('visible', 'false');
                 if (self.reticleBadge) self.reticleBadge.setAttribute('visible', 'false');
             });
             scene.addEventListener('loaded', function () {
@@ -477,22 +457,11 @@
             if (this.reticleBadge) this.reticleBadge.setAttribute('visible', 'false');
         },
 
-        _updateVrHud: function (result) {
-            if (!this.vrHud || !this.vrHud.getAttribute('visible')) return;
-            const valid = Boolean(result && result.valid);
-            this.vrHudBorder.setAttribute('material', 'color', valid ? '#5cba34' : '#87c4fd');
-            this.vrHudText.setAttribute('value', valid
-                ? 'Carrega no Trigger para te teletransportares para o anel'
-                : 'Aponta o raio para um cubo e carrega no Trigger para te teletransportares');
-            this.vrHudText.setAttribute('color', valid ? '#c5ff67' : '#e2e8f0');
-        },
-
         _renderVisuals: function (result, showArc) {
             const inVR = this.el.sceneEl.is('vr-mode');
 
             if (!result) {
                 this._hideAim();
-                if (inVR) this._updateVrHud(null);
                 return;
             }
 
@@ -547,8 +516,6 @@
                 this.reticle.setAttribute('visible', 'false');
                 this.reticleBadge.setAttribute('visible', 'false');
             }
-
-            if (inVR) this._updateVrHud(result);
         },
 
         _commitTeleport: function () {
@@ -604,7 +571,6 @@
                 const rc = ctrlEl && ctrlEl.components && ctrlEl.components.raycaster;
                 if (!this.isAiming && rc && rc.intersectedEls && rc.intersectedEls.length > 0) {
                     this._hideAim();
-                    this._updateVrHud(null);
                     return;
                 }
 

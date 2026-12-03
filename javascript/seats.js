@@ -24,7 +24,7 @@ AFRAME.registerComponent('cinema-seats', {
             seatRow.setAttribute('width', '0.98');
             seatRow.setAttribute('height', '0.25');
             seatRow.setAttribute('depth', rowLengthZ.toFixed(2));
-            seatRow.setAttribute('material', 'shader: flat; color: #c775de; opacity: 0.22; transparent: true');
+            seatRow.setAttribute('material', 'visible: false');
             seatRow.setAttribute('class', 'teleportable');
             el.appendChild(seatRow);
 
