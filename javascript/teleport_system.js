@@ -63,6 +63,11 @@
             this.isAiming = false;
             this.aimSource = null;
             this.activeVrHand = 'right';
+            this.handAimingActive = false;
+            this.handStates = {
+                left: { aiming: false, lastValidPoint: null, cooldownUntil: 0, turnArmed: true, lastTurnTime: 0 },
+                right: { aiming: false, lastValidPoint: null, cooldownUntil: 0, turnArmed: true, lastTurnTime: 0 }
+            };
             this.desktopArcHeld = false;
             this.mouseNDC = new THREE.Vector2(0, 0);
             this.hasMouseMoved = false;
@@ -83,6 +88,10 @@
             this._quat = new THREE.Quaternion();
             this._rigPos = new THREE.Vector3();
             this._camPos = new THREE.Vector3();
+            this._rigQuat = new THREE.Quaternion();
+            this._jointQuat = new THREE.Quaternion();
+            this._camRight = new THREE.Vector3();
+            this._thumbVec = new THREE.Vector3();
 
             this._createVisuals();
             this._bindEvents();
@@ -143,20 +152,6 @@
 
             this._bindController(this.data.leftController, 'left');
             this._bindController(this.data.rightController, 'right');
-
-            if (this.data.leftHand) {
-                this.data.leftHand.addEventListener('pinchstarted', function () {
-                    self.isAiming = true;
-                    self.aimSource = 'lefthand';
-                });
-                this.data.leftHand.addEventListener('pinchended', function () {
-                    if (self.aimSource === 'lefthand') {
-                        self._commitTeleport();
-                        self.isAiming = false;
-                        self.aimSource = null;
-                    }
-                });
-            }
 
             scene.addEventListener('mouseenter', function (evt) {
                 if (evt.target && evt.target.classList && evt.target.classList.contains('clickable')) {
@@ -500,7 +495,7 @@
                     const pulse = 1 + 0.08 * Math.sin(performance.now() * 0.008);
                     this.innerRing.setAttribute('scale', `${pulse} ${pulse} 1`);
                     const hint = inVR
-                        ? 'Trigger: Teletransportar'
+                        ? (this.handAimingActive ? 'Fechar polegar: Teletransportar' : 'Trigger: Teletransportar')
                         : (this.desktopArcHeld ? 'Largar tecla: Teletransportar' : 'Clique Esquerdo: Teletransportar');
                     this.reticleBadge.setAttribute('visible', 'true');
                     this.reticleBadge.setAttribute('value', hint);
@@ -554,10 +549,163 @@
             rig.setAttribute('rotation', `${rot.x} ${rot.y + degrees} ${rot.z}`);
         },
 
+        _getJointWorldPos: function (frame, refSpace, hand, name, rigMatrix) {
+            const joint = hand.get(name);
+            if (!joint) return null;
+            const pose = frame.getJointPose(joint, refSpace);
+            if (!pose) return null;
+            const p = pose.transform.position;
+            return new THREE.Vector3(p.x, p.y, p.z).applyMatrix4(rigMatrix);
+        },
+
+        // Deteta o gesto estilo Meta Quest Loft (👍 para apontar, fechar polegar para teletransportar, inclinar polegar para rodar)
+        _updateHandTrackingLoft: function () {
+            const scene = this.el.sceneEl;
+            const xr = scene.renderer && scene.renderer.xr;
+            const session = xr && xr.getSession();
+            const frame = scene.frame;
+            const refSpace = xr && xr.getReferenceSpace();
+            if (!session || !frame || !refSpace) return false;
+
+            const handSources = [];
+            for (const src of session.inputSources) {
+                if (src.hand) handSources.push(src);
+            }
+            if (handSources.length === 0) {
+                this.handAimingActive = false;
+                return false;
+            }
+
+            const rigObj = this.data.rig.object3D;
+            rigObj.updateMatrixWorld();
+            const rigMatrix = rigObj.matrixWorld;
+            rigObj.getWorldQuaternion(this._rigQuat);
+
+            // Direita horizontal da câmara para o Snap Turn lateral com o polegar
+            this.data.camera.object3D.getWorldQuaternion(this._quat);
+            this._camRight.set(1, 0, 0).applyQuaternion(this._quat);
+            this._camRight.y = 0;
+            if (this._camRight.lengthSq() > 0.0001) this._camRight.normalize();
+
+            const now = performance.now();
+            let activeHandAim = false;
+
+            for (let i = 0; i < handSources.length; i++) {
+                const src = handSources[i];
+                const side = src.handedness === 'left' ? 'left' : 'right';
+                const state = this.handStates[side];
+                const hand = src.hand;
+
+                const wrist = this._getJointWorldPos(frame, refSpace, hand, 'wrist', rigMatrix);
+                const palm = this._getJointWorldPos(frame, refSpace, hand, 'middle-finger-metacarpal', rigMatrix);
+                const thumbMeta = this._getJointWorldPos(frame, refSpace, hand, 'thumb-metacarpal', rigMatrix);
+                const thumbTip = this._getJointWorldPos(frame, refSpace, hand, 'thumb-tip', rigMatrix);
+                const indexProx = this._getJointWorldPos(frame, refSpace, hand, 'index-finger-phalanx-proximal', rigMatrix);
+                const indexTip = this._getJointWorldPos(frame, refSpace, hand, 'index-finger-tip', rigMatrix);
+                const middleProx = this._getJointWorldPos(frame, refSpace, hand, 'middle-finger-phalanx-proximal', rigMatrix);
+                const middleTip = this._getJointWorldPos(frame, refSpace, hand, 'middle-finger-tip', rigMatrix);
+                const ringProx = this._getJointWorldPos(frame, refSpace, hand, 'ring-finger-phalanx-proximal', rigMatrix);
+                const ringTip = this._getJointWorldPos(frame, refSpace, hand, 'ring-finger-tip', rigMatrix);
+                const pinkyProx = this._getJointWorldPos(frame, refSpace, hand, 'pinky-finger-phalanx-proximal', rigMatrix);
+                const pinkyTip = this._getJointWorldPos(frame, refSpace, hand, 'pinky-finger-tip', rigMatrix);
+
+                if (!wrist || !palm || !thumbMeta || !thumbTip || !indexProx || !indexTip ||
+                    !middleProx || !middleTip || !ringProx || !ringTip || !pinkyProx || !pinkyTip) {
+                    continue;
+                }
+
+                const isCurled = function (tip, prox, extraMargin) {
+                    return tip.distanceTo(wrist) < prox.distanceTo(wrist) + (extraMargin || 0.035) ||
+                        tip.distanceTo(palm) < 0.085;
+                };
+
+                const fistClosed = indexTip.distanceTo(palm) < 0.105 &&
+                    isCurled(middleTip, middleProx) &&
+                    isCurled(ringTip, ringProx) &&
+                    isCurled(pinkyTip, pinkyProx);
+
+                const thumbDist = thumbTip.distanceTo(indexProx);
+                this._thumbVec.copy(thumbTip).sub(thumbMeta).normalize();
+                const thumbUp = this._thumbVec.y > 0.28;
+                const thumbExtended = thumbDist > 0.068 && thumbUp;
+                const thumbClosed = (thumbDist < 0.050 && this._thumbVec.y < 0.24) ||
+                    thumbTip.distanceTo(palm) < 0.064;
+
+                if (!state.aiming) {
+                    if (now >= state.cooldownUntil && fistClosed && thumbExtended) {
+                        state.aiming = true;
+                        state.lastValidPoint = null;
+                    }
+                } else {
+                    if (!fistClosed) {
+                        // Abrir a mão cancela a mira sem teletransportar
+                        state.aiming = false;
+                        state.lastValidPoint = null;
+                        continue;
+                    }
+
+                    if (thumbClosed) {
+                        // Fechar o polegar na pose 👍 dispara o teletransporte para o local apontado
+                        const target = state.lastValidPoint || (this.currentResult && this.currentResult.valid ? this.currentResult.point : null);
+                        if (target) {
+                            this.teleportRigTo(target);
+                        } else {
+                            AudioFX.playTone('triangle', 170, 110, 0.1, 0.13);
+                        }
+                        state.aiming = false;
+                        state.lastValidPoint = null;
+                        state.cooldownUntil = now + 450;
+                        continue;
+                    }
+
+                    // Snap Turn ao inclinar o polegar para a esquerda ou para a direita
+                    const sideDot = this._thumbVec.dot(this._camRight);
+                    if (Math.abs(sideDot) < 0.28) {
+                        state.turnArmed = true;
+                    } else if (this._thumbVec.y > 0.15 && Math.abs(sideDot) > 0.48 &&
+                        (state.turnArmed || now - state.lastTurnTime > 550)) {
+                        this._snapTurn(sideDot < 0 ? CONFIG.snapTurnDeg : -CONFIG.snapTurnDeg);
+                        state.turnArmed = false;
+                        state.lastTurnTime = now;
+                    }
+
+                    // Calcula a mira parabólica a partir da frente do punho em 👍
+                    const aimJoint = hand.get('middle-finger-metacarpal') || hand.get('wrist');
+                    const aimPose = aimJoint && frame.getJointPose(aimJoint, refSpace);
+                    if (aimPose) {
+                        const q = aimPose.transform.orientation;
+                        this._jointQuat.set(q.x, q.y, q.z, q.w).premultiply(this._rigQuat);
+                        this._origin.copy(indexProx);
+                        this._dir.set(0, 0, -1).applyQuaternion(this._jointQuat).normalize();
+
+                        this.currentResult = this._raycastParabola(this._origin, this._dir);
+                        if (this.currentResult && this.currentResult.valid) {
+                            state.lastValidPoint = this.currentResult.point.clone();
+                        }
+                        activeHandAim = true;
+                        break;
+                    }
+                }
+            }
+
+            this.handAimingActive = activeHandAim;
+            if (activeHandAim) {
+                this._renderVisuals(this.currentResult, true);
+            } else {
+                this._hideAim();
+                this.currentResult = null;
+            }
+            return true;
+        },
+
         tick: function () {
             const inVR = this.el.sceneEl.is('vr-mode');
 
             if (inVR) {
+                if (this._updateHandTrackingLoft()) {
+                    return;
+                }
+
                 let ctrlEl = this.activeVrHand === 'left'
                     ? this.data.leftController
                     : (this.data.rightController || this.data.leftController);
@@ -565,7 +713,6 @@
                 if (this.isAiming) {
                     if (this.aimSource === 'left') ctrlEl = this.data.leftController;
                     else if (this.aimSource === 'right') ctrlEl = this.data.rightController;
-                    else if (this.aimSource === 'lefthand') ctrlEl = this.data.leftHand;
                 }
 
                 const rc = ctrlEl && ctrlEl.components && ctrlEl.components.raycaster;

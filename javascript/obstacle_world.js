@@ -1,4 +1,3 @@
-// Construtor orientado a dados do percurso de obstáculos até à entrada do cinema
 (function () {
     const BASE_Y = -3.1;
 
