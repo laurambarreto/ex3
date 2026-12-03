@@ -9,25 +9,23 @@ AFRAME.registerComponent('cinema-seats', {
         const spacing = 1.05;
         const rows = 8;
         const riseY = 0.40;
-        const seatScale = 0.007;
+        const seatScale = 0.01;
 
-        // O centro da poltrona no GLB tem um ligeiro desvio em Z após rotation="0 180 0"
-        const rowLengthZ = (rows - 1) * spacing + 0.85;
-        const rowCenterZ = this.data.startZ + ((rows - 1) * spacing) / 2 - 0.30;
-        const cushionHeight = 0.48;
+        const rowLengthZ = (rows - 1) * spacing + 1.15;
+        const rowCenterZ = this.data.startZ + ((rows - 1) * spacing) / 2 - 0.44;
+        const cushionHeight = 0.68;
 
         for (let i = 0; i < xs.length; i++) {
             const y = (xs.length - i - 1) * riseY;
 
-            // Bloco transparente ao nível das almofadas ao longo de toda a fila para se poder sentar
+            // Bloco transparente ao nível das almofadas ao longo de toda a fila
             const seatRow = document.createElement('a-box');
-            seatRow.setAttribute('position', `${xs[i] + 0.08} ${y + cushionHeight - 0.03} ${rowCenterZ}`);
-            seatRow.setAttribute('width', '0.72');
-            seatRow.setAttribute('height', '0.06');
+            seatRow.setAttribute('position', `${xs[i] + 0.12} ${y + cushionHeight - 0.03} ${rowCenterZ}`);
+            seatRow.setAttribute('width', '0.98');
+            seatRow.setAttribute('height', '0.50');
             seatRow.setAttribute('depth', rowLengthZ.toFixed(2));
             seatRow.setAttribute('material', 'shader: flat; color: #c775de; opacity: 0.22; transparent: true');
-            seatRow.setAttribute('class', 'teleportable cinema-seat-row');
-            seatRow.setAttribute('data-seat-y', y);
+            seatRow.setAttribute('class', 'teleportable');
             el.appendChild(seatRow);
 
             for (let r = 0; r < rows; r++) {

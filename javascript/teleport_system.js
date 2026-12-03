@@ -331,17 +331,16 @@
             this.meshNeedsRefresh = false;
         },
 
-        _getHitInfo: function (el) {
+        _getHitType: function (el) {
             let cur = el;
             while (cur && cur !== this.el.sceneEl) {
                 if (cur.classList) {
-                    if (cur.classList.contains('teleport-blocker')) return { type: 'blocker', el: cur };
-                    if (cur.classList.contains('cinema-seat-row')) return { type: 'seat-row', el: cur };
-                    if (cur.classList.contains('teleportable')) return { type: 'teleportable', el: cur };
+                    if (cur.classList.contains('teleport-blocker')) return 'blocker';
+                    if (cur.classList.contains('teleportable')) return 'teleportable';
                 }
                 cur = cur.parentElement;
             }
-            return { type: 'other', el: el };
+            return 'other';
         },
 
         _firstActiveHit: function (intersects) {
@@ -394,13 +393,12 @@
                 .applyMatrix3(new THREE.Matrix3().getNormalMatrix(hit.object.matrixWorld))
                 .normalize();
 
-            const hitInfo = this._getHitInfo(hit.object.userData.teleportEl);
+            const hitType = this._getHitType(hit.object.userData.teleportEl);
             this.data.rig.object3D.getWorldPosition(this._rigPos);
             const horizDist = Math.hypot(hit.point.x - this._rigPos.x, hit.point.z - this._rigPos.z);
             const heightDelta = hit.point.y - this._rigPos.y;
-            const isSeat = hitInfo.type === 'seat-row';
 
-            let valid = (hitInfo.type === 'teleportable' || isSeat) &&
+            let valid = hitType === 'teleportable' &&
                 worldNormal.y >= CONFIG.minNormalY &&
                 horizDist <= CONFIG.maxDistance &&
                 heightDelta <= CONFIG.maxHeightUp;
@@ -415,19 +413,10 @@
                 }
             }
 
-            const targetPoint = hit.point.clone();
-            if (isSeat && valid) {
-                // Baixa o rig para a altura dos olhos ficar à altura de quem está sentado na cadeira
-                const seatBaseY = parseFloat(hitInfo.el.getAttribute('data-seat-y'));
-                targetPoint.y = seatBaseY - 0.42;
-            }
-
             return {
                 valid: valid,
                 hasHit: true,
-                isSeat: isSeat,
-                point: targetPoint,
-                reticlePoint: hit.point.clone(),
+                point: hit.point.clone(),
                 normal: worldNormal.clone(),
                 points: points
             };
@@ -493,9 +482,7 @@
             const valid = Boolean(result && result.valid);
             this.vrHudBorder.setAttribute('material', 'color', valid ? '#5cba34' : '#87c4fd');
             this.vrHudText.setAttribute('value', valid
-                ? (result.isSeat
-                    ? 'Carrega no Trigger para te sentares na fila'
-                    : 'Carrega no Trigger para te teletransportares para o anel')
+                ? 'Carrega no Trigger para te teletransportares para o anel'
                 : 'Aponta o raio para um cubo e carrega no Trigger para te teletransportares');
             this.vrHudText.setAttribute('color', valid ? '#c5ff67' : '#e2e8f0');
         },
@@ -529,7 +516,7 @@
 
             if (result.hasHit) {
                 this.reticle.setAttribute('visible', 'true');
-                const p = result.reticlePoint || result.point;
+                const p = result.point;
                 const n = result.normal;
                 this.reticle.object3D.position.set(p.x + n.x * 0.02, p.y + n.y * 0.02, p.z + n.z * 0.02);
                 this.reticle.object3D.quaternion.copy(new THREE.Quaternion().setFromUnitVectors(this._up, n));
@@ -543,10 +530,9 @@
                 if (result.valid) {
                     const pulse = 1 + 0.08 * Math.sin(performance.now() * 0.008);
                     this.innerRing.setAttribute('scale', `${pulse} ${pulse} 1`);
-                    const actionLabel = result.isSeat ? 'Sentar' : 'Teletransportar';
                     const hint = inVR
-                        ? `Trigger: ${actionLabel}`
-                        : (this.desktopArcHeld ? `Largar tecla: ${actionLabel}` : `Clique Esquerdo: ${actionLabel}`);
+                        ? 'Trigger: Teletransportar'
+                        : (this.desktopArcHeld ? 'Largar tecla: Teletransportar' : 'Clique Esquerdo: Teletransportar');
                     this.reticleBadge.setAttribute('visible', 'true');
                     this.reticleBadge.setAttribute('value', hint);
                     this.reticleBadge.setAttribute('color', innerColor);
