@@ -16,6 +16,14 @@ AFRAME.registerComponent('ui-controller', {
                 name: `Imagem ${i}`
             });
         }
+        const highQualityMediaItems = [];
+        for (let i = 1; i <= 6; i++) {
+            highQualityMediaItems.push({
+                type: 'image',
+                src: `Images/image${i}.png`,
+                name: `Imagem HQ${i}`
+            });
+        }
         for (let i = 1; i <= 6; i++) {
             mediaItems.push({
                 type: 'video',
@@ -34,7 +42,7 @@ AFRAME.registerComponent('ui-controller', {
         }
 
         function updateScreen() {
-            buildScreenUI(screenEl, isOn, viewMode, mediaItems, currentPage, focusIndex);
+            buildScreenUI(screenEl, isOn, viewMode, mediaItems, currentPage, focusIndex, highQualityMediaItems);
         }
 
         function bindButton(selector, hoverScale, normalScale, onClick) {

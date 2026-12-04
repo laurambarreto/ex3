@@ -113,9 +113,9 @@ O agente não gerou, no entanto, as ideias, estrutura e escolhas de design que d
         }
     }
 
-    function renderFullscreen(screen, mediaItems, currentPage, focusIndex) {
+    function renderFullscreen(screen, highQualityMediaItems, currentPage, focusIndex) {
         const globalIndex = currentPage * 4 + focusIndex;
-        const item = mediaItems[globalIndex];
+        const item = highQualityMediaItems[globalIndex];
         if (!item) return;
 
         if (item.type === 'image') {
@@ -152,7 +152,7 @@ O agente não gerou, no entanto, as ideias, estrutura e escolhas de design que d
         }, screen);
     }
 
-    window.buildScreenUI = function (screen, isOn, viewMode, mediaItems, currentPage, focusIndex) {
+    window.buildScreenUI = function (screen, isOn, viewMode, mediaItems, currentPage, focusIndex, highQualityMediaItems) {
         stopAllScreenVideos();
 
         if (!isOn) {
@@ -173,7 +173,7 @@ O agente não gerou, no entanto, as ideias, estrutura e escolhas de design que d
         if (viewMode === 'gallery') {
             renderGallery(screen, mediaItems, currentPage, focusIndex);
         } else if (viewMode === 'fullscreen') {
-            renderFullscreen(screen, mediaItems, currentPage, focusIndex);
+            renderFullscreen(screen, highQualityMediaItems, currentPage, focusIndex);
         }
     };
 })();
