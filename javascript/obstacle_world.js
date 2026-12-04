@@ -98,6 +98,98 @@ O agente não gerou, no entanto, as ideias, estrutura e escolhas de design que d
         });
     }
 
+    function createSignTexture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 1024;
+        canvas.height = 576;
+        const ctx = canvas.getContext('2d');
+
+        // Fundo e moldura do placar
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.strokeStyle = '#c775de';
+        ctx.lineWidth = 14;
+        ctx.strokeRect(18, 18, canvas.width - 36, canvas.height - 36);
+
+        // Título
+        ctx.fillStyle = '#fff18b';
+        ctx.font = 'bold 48px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('PERCURSO DE OBSTÁCULOS', canvas.width / 2, 92);
+
+        // Linha separadora
+        ctx.fillStyle = 'rgba(199, 117, 222, 0.45)';
+        ctx.fillRect(90, 118, canvas.width - 180, 3);
+
+        // Objetivo
+        ctx.fillStyle = '#f1f5f9';
+        ctx.font = '600 30px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.fillText('Percorre a pista de blocos para chegar ao outro lado.', canvas.width / 2, 175);
+
+        // Secção Mãos
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#c775de';
+        ctx.font = 'bold 31px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.fillText('Com Mãos (Hand Tracking):', 82, 255);
+
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = '27px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.fillText('• Faz um fixe (👍) com o polegar esticado para apontar.', 94, 302);
+        ctx.fillText('• Carrega o polegar para baixo para teletransportar.', 94, 344);
+        ctx.fillText('• Inclina o polegar para os lados para rodar a câmara.', 94, 386);
+
+        // Secção Comandos
+        ctx.fillStyle = '#fff18b';
+        ctx.font = 'bold 31px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.fillText('Com Comandos:', 82, 452);
+
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = '27px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.fillText('• Aponta com o raio e prime o Trigger para teletransportar.', 94, 498);
+
+        return canvas.toDataURL('image/png');
+    }
+
+    function addStartSign(parent) {
+        const sign = createEl('a-entity', {
+            position: '-52.8 0 -3.4',
+            rotation: '0 -32 0'
+        }, parent);
+
+        // Estrutura do placar a flutuar com colisão física e de teletransporte
+        createEl('a-box', {
+            position: '0 1.65 0',
+            width: '2.7',
+            height: '1.52',
+            depth: '0.08',
+            color: '#0f172a',
+            class: 'teleport-blocker',
+            'static-body': ''
+        }, sign);
+
+        // Volume de colisão até ao chão para impedir teletransporte por baixo ou através do placar
+        createEl('a-box', {
+            position: '0 1.25 0',
+            width: '2.7',
+            height: '2.5',
+            depth: '0.35',
+            material: 'visible: false',
+            class: 'teleport-blocker',
+            'static-body': ''
+        }, sign);
+
+        // Frente com instruções
+        createEl('a-image', {
+            position: '0 1.65 0.045',
+            width: '2.62',
+            height: '1.46',
+            src: createSignTexture(),
+            material: 'shader: flat',
+            class: 'teleport-blocker'
+        }, sign);
+    }
+
     AFRAME.registerComponent('obstacle-world', {
         init: function () {
             const root = this.el;
@@ -123,8 +215,9 @@ O agente não gerou, no entanto, as ideias, estrutura e escolhas de design que d
                 }, root);
             }
 
-            // Plataformas e marcação inicial
+            // Plataformas, placar explicativo e marcação inicial
             PLATFORMS.forEach(function (cfg) { addPlatform(root, cfg); });
+            addStartSign(root);
             createPadRing(root, -54.8, 0.02, 0, 0.95, '#c775de');
 
             [-53.2, -52.4].forEach(function (ax) {
