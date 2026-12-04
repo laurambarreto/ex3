@@ -330,40 +330,7 @@ O agente não gerou, no entanto, as ideias, estrutura e escolhas de design que d
             return null;
         },
 
-        _raycastParabola: function (origin, dir) {
-            if (this.meshNeedsRefresh) this._refreshCollisionMeshes();
-
-            const points = [origin.clone()];
-            const p0 = this._p0.copy(origin);
-            const v0 = dir.clone().normalize().multiplyScalar(CONFIG.velocity);
-            let hit = null;
-
-            for (let i = 1; i <= CONFIG.steps; i++) {
-                const t = i * CONFIG.dt;
-                const p1 = this._p1.set(
-                    origin.x + v0.x * t,
-                    origin.y + v0.y * t + 0.5 * CONFIG.gravity * t * t,
-                    origin.z + v0.z * t
-                );
-
-                const segVec = this._segDir.copy(p1).sub(p0);
-                const segLen = segVec.length();
-                if (segLen > 0.0001) {
-                    this.raycaster.set(p0, segVec.divideScalar(segLen));
-                    this.raycaster.near = 0;
-                    this.raycaster.far = segLen;
-                    hit = this._firstActiveHit(this.raycaster.intersectObjects(this.collisionMeshes, false));
-                    if (hit) {
-                        points.push(hit.point.clone());
-                        break;
-                    }
-                }
-
-                points.push(p1.clone());
-                p0.copy(p1);
-                if (p1.y < -6) break;
-            }
-
+        _validateHit: function (hit, points) {
             if (!hit) return { valid: false, hasHit: false, points: points };
 
             const worldNormal = this._normal.copy(hit.face.normal)
@@ -399,13 +366,79 @@ O agente não gerou, no entanto, as ideias, estrutura e escolhas de design que d
             };
         },
 
+        _raycastStraight: function (origin, dir) {
+            if (this.meshNeedsRefresh) this._refreshCollisionMeshes();
+
+            const normDir = dir.clone().normalize();
+            this.raycaster.set(origin, normDir);
+            this.raycaster.near = 0.05;
+            this.raycaster.far = 20;
+
+            const hit = this._firstActiveHit(this.raycaster.intersectObjects(this.collisionMeshes, false));
+            const endPoint = hit
+                ? hit.point.clone()
+                : origin.clone().addScaledVector(normDir, 12);
+
+            return this._validateHit(hit, [origin.clone(), endPoint]);
+        },
+
+        _raycastParabola: function (origin, dir) {
+            if (this.meshNeedsRefresh) this._refreshCollisionMeshes();
+
+            const points = [origin.clone()];
+            const p0 = this._p0.copy(origin);
+            const v0 = dir.clone().normalize().multiplyScalar(CONFIG.velocity);
+            let hit = null;
+
+            for (let i = 1; i <= CONFIG.steps; i++) {
+                const t = i * CONFIG.dt;
+                const p1 = this._p1.set(
+                    origin.x + v0.x * t,
+                    origin.y + v0.y * t + 0.5 * CONFIG.gravity * t * t,
+                    origin.z + v0.z * t
+                );
+
+                const segVec = this._segDir.copy(p1).sub(p0);
+                const segLen = segVec.length();
+                if (segLen > 0.0001) {
+                    this.raycaster.set(p0, segVec.divideScalar(segLen));
+                    this.raycaster.near = 0;
+                    this.raycaster.far = segLen;
+                    hit = this._firstActiveHit(this.raycaster.intersectObjects(this.collisionMeshes, false));
+                    if (hit) {
+                        points.push(hit.point.clone());
+                        break;
+                    }
+                }
+
+                points.push(p1.clone());
+                p0.copy(p1);
+                if (p1.y < -6) break;
+            }
+
+            return this._validateHit(hit, points);
+        },
+
+        // Usa a origem e direção exatas do raio laser do comando (laser-controls)
         _evaluateControllerAim: function (ctrlEl) {
             if (!ctrlEl || !ctrlEl.object3D) return;
-            ctrlEl.object3D.getWorldPosition(this._origin);
-            this._dir.set(0, 0, -1)
-                .applyQuaternion(ctrlEl.object3D.getWorldQuaternion(this._quat))
-                .normalize();
-            this.currentResult = this._raycastParabola(this._origin, this._dir);
+            ctrlEl.object3D.updateMatrixWorld(true);
+
+            const rc = ctrlEl.components && ctrlEl.components.raycaster;
+            if (rc && rc.raycaster) {
+                if (typeof rc.updateOriginDirection === 'function') {
+                    rc.updateOriginDirection();
+                }
+                this._origin.copy(rc.raycaster.ray.origin);
+                this._dir.copy(rc.raycaster.ray.direction).normalize();
+            } else {
+                ctrlEl.object3D.getWorldPosition(this._origin);
+                this._dir.set(0, 0, -1)
+                    .applyQuaternion(ctrlEl.object3D.getWorldQuaternion(this._quat))
+                    .normalize();
+            }
+
+            this.currentResult = this._raycastStraight(this._origin, this._dir);
         },
 
         _evaluateDesktopAim: function (showArc) {
